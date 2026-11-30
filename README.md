@@ -27,13 +27,15 @@ Here it is. Again. For V3.0.
 
 ## Install
 
-1. Grab `KitsuneFuelSaver-v1.1.1.zip` from the [Releases](https://github.com/Kitsune-Den/KitsuneFuelSaver/releases) page
+1. Grab `KitsuneFuelSaver-v1.2.0.zip` from the [Releases](https://github.com/Kitsune-Den/KitsuneFuelSaver/releases) page
 2. Extract so `Mods/KitsuneFuelSaver/` ends up in your 7D2D install
 3. Launch. You should see `[KitsuneFuelSaver] Loading Harmony patches` in the log
 
 Three files in the mod folder: `ModInfo.xml`, `KitsuneFuelSaver.dll`, and `0Harmony.dll`. The Harmony DLL is bundled for self-containment. V3.0 ships its own copy via the `0_TFP_Harmony` core mod, and the bundled one is byte-identical to it, so there's no version conflict either way.
 
-**Server-side only.** `TileEntityWorkstation.UpdateTick` runs on the host (your machine in single-player, the host in listen/P2P, the dedi box for dedicated servers). Clients see the effect through the normal state-sync path, so joining players don't need the mod installed. Dedi admins can drop it in and nobody else has to do anything.
+**Server-side is enough.** `TileEntityWorkstation.UpdateTick` runs on the host (your machine in single-player, the host in listen/P2P, the dedi box for dedicated servers). Clients see the effect through the normal state-sync path, so joining players don't need the mod installed. Dedi admins can drop it in and nobody else has to do anything.
+
+**Watching the fire with the window open?** While a station's window is open, the window runs the fire, not the host. In single-player and on a listen host that's covered: the fire goes out the moment the last item finishes. On a dedicated server, a player without the mod sees the fire go out when they close the window instead. Players who want it to go out while they watch can install the mod on their own game too. It's harmless either way.
 
 ## What it actually does
 
@@ -42,9 +44,13 @@ Harmony postfix on `TileEntityWorkstation.UpdateTick`. After the game's normal t
 - Is the station burning?
 - Does it have the fuel module?
 - Is the craft queue empty?
-- For forges: is all the raw material done smelting?
+- For forges and campfires: is the raw input empty?
 
-Yes to all four, it flips `IsBurning` to false. That's the whole mod. About 40 lines of C#.
+Yes to all four, it flips `IsBurning` to false.
+
+A second postfix on the workstation window (`XUiC_WorkstationWindowGroup.Update`) does the same check while the window is open, because the open window owns the craft queue and the host patch stays out of its way. It only turns the fire off when work runs out, so if you light the fire first and load it after, the mod won't fight you. You'll hear the fire die, same as pressing Turn Off.
+
+That's the whole mod. About 100 lines of C#.
 
 Non-fueled stations (chem bench, workbench, cement mixer) don't have a fuel module, so the patch short-circuits on them. No weird side effects, no state corruption, it just doesn't do anything to workstations that wouldn't benefit.
 
@@ -73,6 +79,8 @@ The build outputs straight into the `KitsuneFuelSaver/` folder. That folder is t
 ## Compatibility
 
 Built against V3.0 "Dead Hot Summer." Recompiled against the 3.0 game assemblies, and the patched members plus the `TileEntityWorkstation.Module` indices (`Fuel = 3`, `Material_Input = 4`) are verified present and unchanged in 3.0. The state flip goes through `IsBurning`'s setter which already calls `setModified()`, so dedi sync should work through the normal vanilla path. If you hit a case where it doesn't, open an issue.
+
+1.2.0 is built against V3.4 (b10), and the patched members are checked present on the V3.4 dedicated server too.
 
 No load order needed. It ships its own Harmony, patches a vanilla class as a postfix, and coexists with other Harmony mods.
 
